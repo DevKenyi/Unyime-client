@@ -78,9 +78,20 @@ export function buildReceiptPdf(input: ReceiptInput): jsPDF {
   doc.setFontSize(17)
   doc.text('Unyimi', MARGIN + 44, y - 6)
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
+  doc.setFontSize(9)
   doc.setTextColor(MUTED)
-  doc.text('Payment Receipt', MARGIN + 44, y + 10)
+  doc.text('Payment Receipt', MARGIN + 44, y + 6)
+  // Brand motto — subtle and small on purpose (requirement: must not compete with the receipt
+  // title, reference, or amounts above/below it). Italic + brand-green ties it to the logo color
+  // without adding visual weight.
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(8.5)
+  doc.setTextColor(PRIMARY)
+  doc.text('Stay Easy. Feel at Home.', MARGIN + 44, y + 17)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.5)
+  doc.setTextColor('#9CA3AF')
+  doc.text('Beautiful stays. Trusted hosts.', MARGIN + 44, y + 27)
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
@@ -90,7 +101,7 @@ export function buildReceiptPdf(input: ReceiptInput): jsPDF {
   doc.setTextColor(MUTED)
   doc.text(`Date issued: ${formatDate(input.issueDateIso)}`, width - MARGIN, y + 10, { align: 'right' })
 
-  y += 34
+  y += 51
   hr(doc, y)
   y += 26
 
