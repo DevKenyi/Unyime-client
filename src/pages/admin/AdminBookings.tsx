@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Calendar } from 'lucide-react'
+import { Calendar, Receipt } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
 import api from '../../api/axios'
 import StatusPill from '../../components/StatusPill'
 import { formatMoney } from '../../utils/currency'
 import type { Booking } from '../../types'
+
+// jsPDF drags in html2canvas/dompurify for its (unused here) image support, so this stays a
+// dynamic import — only loaded once an admin actually downloads a receipt.
+const downloadBookingReceipt = (booking: Booking) =>
+  import('../../utils/receipt').then((m) => m.downloadBookingReceipt(booking))
 
 function todayISO() {
   return new Date().toISOString().split('T')[0]
@@ -83,6 +88,15 @@ export default function AdminBookings() {
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ fontSize: 14, fontWeight: 700, color: '#095C46' }}>{formatMoney(b.total, b.currency)}</span>
+                    {b.paidAt && (
+                      <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() => downloadBookingReceipt(b)}
+                        title="Download receipt"
+                      >
+                        <Receipt size={14} /> Receipt
+                      </button>
+                    )}
                     {b.status === 'CONFIRMED' ? (
                       b.checkInDate < todayISO() ? (
                         <span className="status-pill status-pending"><span className="status-dot" />Check-in overdue</span>
