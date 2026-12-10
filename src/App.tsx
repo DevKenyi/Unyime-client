@@ -120,6 +120,11 @@ export default function App() {
               <AdminPropertyForm />
             </ProtectedRoute>
           } />
+          <Route path="/admin/properties/:propertyId/edit" element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminPropertyForm />
+            </ProtectedRoute>
+          } />
           <Route path="/admin/kyc" element={
             <ProtectedRoute allowedRoles={['ADMIN', 'SUB_ADMIN']}>
               <AdminKyc />

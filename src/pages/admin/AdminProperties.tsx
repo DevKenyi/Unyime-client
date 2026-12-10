@@ -111,6 +111,7 @@ export default function AdminProperties() {
                           )}
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
+                          {isFullAdmin && <Link to={`/admin/properties/${p.id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>}
                           <button className="btn btn-success btn-sm" disabled={busyId === p.id} onClick={() => decide(p.id, 'approve')}>Approve</button>
                           <button className="btn btn-danger btn-sm" disabled={busyId === p.id} onClick={() => decide(p.id, 'reject')}>Reject</button>
                         </div>
@@ -174,6 +175,7 @@ export default function AdminProperties() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <span className={`status-pill ${STATUS_CFG[p.status].cls}`}><span className="status-dot" />{STATUS_CFG[p.status].label}</span>
                           {!p.isActive && <span className="status-pill status-cancelled"><span className="status-dot" />Inactive</span>}
+                          {isFullAdmin && <Link to={`/admin/properties/${p.id}/edit`} className="btn btn-secondary btn-sm">Edit</Link>}
                           {isFullAdmin && (
                             <button className="btn btn-secondary btn-sm" disabled={busyId === p.id} onClick={() => toggleActive(p.id)}>
                               {p.isActive ? 'Deactivate' : 'Activate'}
