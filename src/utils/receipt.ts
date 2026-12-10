@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import type { Booking } from '../types'
+import type { ReceiptInput } from './receiptTypes'
 
 const MARGIN = 56
 const INK = '#111827'
@@ -8,7 +9,9 @@ const BORDER = '#E5E7EB'
 const PRIMARY = '#095C46'
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' })
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 // jsPDF's core Helvetica font is WinAnsi-only — it has no ₦ glyph and renders it as "¦", so
@@ -57,9 +60,9 @@ function stackedField(doc: jsPDF, label: string, value: string, y: number): numb
   return y + lines.length * 13 + 12
 }
 
-/** Builds a one-page PDF receipt for a paid booking. Kept separate from the download
- * trigger below so the layout logic can run (and be checked) outside a browser too. */
-export function buildReceiptPdf(booking: Booking): jsPDF {
+/** Builds a one-page PDF receipt. Kept separate from the download triggers below so the
+ * layout logic can run (and be checked) outside a browser too. */
+export function buildReceiptPdf(input: ReceiptInput): jsPDF {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const width = doc.internal.pageSize.getWidth()
   let y = 70
@@ -82,10 +85,10 @@ export function buildReceiptPdf(booking: Booking): jsPDF {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.setTextColor(INK)
-  doc.text(`Receipt No. ${booking.paymentReference}`, width - MARGIN, y - 6, { align: 'right' })
+  doc.text(`Receipt No. ${input.receiptNumber}`, width - MARGIN, y - 6, { align: 'right' })
   doc.setFont('helvetica', 'normal')
   doc.setTextColor(MUTED)
-  doc.text(`Date issued: ${formatDate(new Date().toISOString())}`, width - MARGIN, y + 10, { align: 'right' })
+  doc.text(`Date issued: ${formatDate(input.issueDateIso)}`, width - MARGIN, y + 10, { align: 'right' })
 
   y += 34
   hr(doc, y)
@@ -96,14 +99,21 @@ export function buildReceiptPdf(booking: Booking): jsPDF {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
   doc.setTextColor(INK)
-  doc.text(booking.guestName, MARGIN, y)
-  y += 16
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10.5)
-  doc.setTextColor(MUTED)
-  doc.text(booking.guestEmail, MARGIN, y)
-  y += 14
-  doc.text(booking.guestPhone, MARGIN, y)
+  doc.text(input.clientName, MARGIN, y)
+  if (input.clientEmail) {
+    y += 16
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10.5)
+    doc.setTextColor(MUTED)
+    doc.text(input.clientEmail, MARGIN, y)
+  }
+  if (input.clientPhone) {
+    y += 14
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10.5)
+    doc.setTextColor(MUTED)
+    doc.text(input.clientPhone, MARGIN, y)
+  }
   y += 24
 
   hr(doc, y)
@@ -111,28 +121,32 @@ export function buildReceiptPdf(booking: Booking): jsPDF {
 
   sectionLabel(doc, 'Details', y)
   y += 18
-  y = stackedField(doc, 'Property', booking.propertyTitle, y)
-  y = stackedField(doc, 'Stay dates', `${booking.checkInDate} - ${booking.checkOutDate} (${booking.nights} night${booking.nights === 1 ? '' : 's'})`, y)
-  y = stackedField(doc, 'Guests', String(booking.guestCount), y)
+  y = stackedField(doc, 'For', input.description, y)
+  if (input.stayDates) y = stackedField(doc, 'Stay dates', input.stayDates, y)
+  if (input.guestCount) y = stackedField(doc, 'Guests', input.guestCount, y)
 
   hr(doc, y)
   y += 26
 
-  keyValueRow(doc, 'Subtotal', pdfMoney(booking.subtotal, booking.currency), y)
+  keyValueRow(doc, 'Subtotal', pdfMoney(input.subtotal, input.currency), y)
   y += 18
-  if (booking.cleaningFee) {
-    keyValueRow(doc, 'Cleaning fee', pdfMoney(booking.cleaningFee, booking.currency), y)
+  for (const item of input.extraLineItems) {
+    if (!item.amount) continue
+    keyValueRow(doc, item.label, pdfMoney(item.amount, input.currency), y)
     y += 18
   }
-  if (booking.serviceCharge) {
-    keyValueRow(doc, 'Service charge', pdfMoney(booking.serviceCharge, booking.currency), y)
-    y += 18
-  }
+  const total = input.subtotal + input.extraLineItems.reduce((sum, item) => sum + item.amount, 0)
   y += 8
   hr(doc, y)
   y += 22
-  keyValueRow(doc, 'Total paid', pdfMoney(booking.total, booking.currency), y, true)
+  keyValueRow(doc, 'Total paid', pdfMoney(total, input.currency), y, true)
   y += 34
+
+  if (input.notes) {
+    hr(doc, y)
+    y += 26
+    y = stackedField(doc, 'Notes', input.notes, y)
+  }
 
   hr(doc, y)
   y += 26
@@ -144,7 +158,31 @@ export function buildReceiptPdf(booking: Booking): jsPDF {
   return doc
 }
 
+export function downloadReceipt(input: ReceiptInput) {
+  buildReceiptPdf(input).save(`unyimi-receipt-${input.receiptNumber}.pdf`)
+}
+
+function bookingToReceiptInput(booking: Booking): ReceiptInput {
+  return {
+    receiptNumber: booking.paymentReference,
+    issueDateIso: new Date().toISOString(),
+    clientName: booking.guestName,
+    clientEmail: booking.guestEmail,
+    clientPhone: booking.guestPhone,
+    description: booking.propertyTitle,
+    stayDates: `${booking.checkInDate} - ${booking.checkOutDate} (${booking.nights} night${booking.nights === 1 ? '' : 's'})`,
+    guestCount: String(booking.guestCount),
+    subtotal: booking.subtotal,
+    extraLineItems: [
+      { label: 'Cleaning fee', amount: booking.cleaningFee },
+      { label: 'Service charge', amount: booking.serviceCharge },
+    ],
+    currency: booking.currency,
+    notes: '',
+  }
+}
+
 /** Triggers the browser download of the receipt PDF for a paid booking. */
 export function downloadBookingReceipt(booking: Booking) {
-  buildReceiptPdf(booking).save(`unyimi-receipt-${booking.paymentReference}.pdf`)
+  downloadReceipt(bookingToReceiptInput(booking))
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Calendar, Receipt } from 'lucide-react'
 import DashboardLayout from '../../components/DashboardLayout'
+import ManualReceiptModal from '../../components/ManualReceiptModal'
 import api from '../../api/axios'
 import StatusPill from '../../components/StatusPill'
 import { formatMoney } from '../../utils/currency'
@@ -25,6 +26,7 @@ export default function AdminBookings() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [manualReceiptOpen, setManualReceiptOpen] = useState(false)
 
   const refresh = () => api.get<Booking[]>('/api/admin/bookings').then(({ data }) => setBookings(data))
 
@@ -64,10 +66,17 @@ export default function AdminBookings() {
   return (
     <DashboardLayout>
       <div className="page-shell">
-        <div className="page-header">
-          <h1 className="page-title">Bookings</h1>
-          <p className="page-subtitle">All bookings across the platform.</p>
+        <div className="page-header" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">Bookings</h1>
+            <p className="page-subtitle">All bookings across the platform.</p>
+          </div>
+          <button className="btn btn-outline btn-sm" onClick={() => setManualReceiptOpen(true)}>
+            <Receipt size={14} /> Manual receipt
+          </button>
         </div>
+
+        {manualReceiptOpen && <ManualReceiptModal onClose={() => setManualReceiptOpen(false)} />}
 
         {loading && <div style={{ textAlign: 'center', padding: '60px 0' }}><span className="spinner spinner-dark" /></div>}
 
